@@ -1,0 +1,299 @@
+/* Static Inter weights: old FiveM CEF renders variable-font synthetic bold with a halo */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/inter/800.css";
+@import "tailwindcss";
+@custom-variant hover (&:hover);
+
+@source not "../build";
+
+@font-face {
+  font-family: "Agrandir";
+  src:
+    url("./assets/font/Agrandir-TextBold.woff2") format("woff2"),
+    url("./assets/font/Agrandir-TextBold.woff") format("woff");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: block;
+}
+
+/* 1080px design = 100vh: Figma px / 10.8 = vh. Every spacing/text/radius utility resolves to vh */
+@theme {
+  --spacing: 0.4vh;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Agrandir", "Inter", ui-sans-serif, sans-serif;
+
+  --text-xs: 1.2vh;
+  --text-xs--line-height: 1.6vh;
+  --text-sm: 1.4vh;
+  --text-sm--line-height: 2vh;
+  --text-base: 1.6vh;
+  --text-base--line-height: 2.4vh;
+  --text-lg: 1.8vh;
+  --text-lg--line-height: 2.8vh;
+  --text-xl: 2vh;
+  --text-xl--line-height: 2.8vh;
+  --text-2xl: 2.4vh;
+  --text-2xl--line-height: 3.2vh;
+  --text-3xl: 3.2vh;
+  --text-3xl--line-height: 4vh;
+
+  /* Figma type ramp (12/14/16/18/22/42 px) */
+  --text-hs-caption: 1.2vh;
+  --text-hs-caption--line-height: 1.5vh;
+  --text-hs-label: 1.3vh;
+  --text-hs-label--line-height: 1.6vh;
+  --text-hs-body: 1.5vh;
+  --text-hs-body--line-height: 1.9vh;
+  --text-hs-subtitle: 1.7vh;
+  --text-hs-subtitle--line-height: 2.1vh;
+  --text-hs-name: 2.05vh;
+  --text-hs-name--line-height: 2.3vh;
+  --text-hs-title: 3.9vh;
+  --text-hs-title--line-height: 4.2vh;
+
+  --radius-xs: 0.2vh;
+  --radius-sm: 0.4vh;
+  --radius-md: 0.6vh;
+  --radius-lg: 0.8vh;
+  --radius-xl: 1.2vh;
+  --radius-2xl: 1.6vh;
+  --radius-3xl: 2.4vh;
+  --radius-card: 1.4vh;
+  --radius-dialog: 0.8vh;
+  --radius-input: 0.4vh;
+  --radius-field: 0.8vh;
+  --radius-avatar: 0.9vh;
+
+  --animate-hs-fade: hs-fade 0.2s ease-out;
+  --animate-hs-fade-out: hs-fade-out 0.15s ease-in forwards;
+  --animate-hs-pop: hs-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-hs-pop-out: hs-pop-out 0.15s ease-in forwards;
+  --animate-hs-rise: hs-rise 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes hs-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes hs-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes hs-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes hs-pop-out {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes hs-rise {
+    from {
+      opacity: 0;
+      transform: translateY(1.2vh);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Runtime accent: themeColor.ts rewrites these from loadUiData.defaultColor / setLumiHudColor.
+   Never use Tailwind /N opacity on the accent (the build bakes a hex); use the alpha tokens. */
+:root {
+  --accent: #36ff9f;
+  --accent-strong: #2bcc7f;
+  --accent-a15: rgba(54, 255, 159, 0.15);
+  --accent-a20: rgba(54, 255, 159, 0.2);
+  --accent-a50: rgba(54, 255, 159, 0.5);
+  --accent-glow: rgba(54, 255, 159, 0.35);
+  --on-accent: #262626;
+}
+
+@theme inline {
+  --color-hs-accent: var(--accent);
+  --color-hs-accent-strong: var(--accent-strong);
+  --color-hs-accent-15: var(--accent-a15);
+  --color-hs-accent-20: var(--accent-a20);
+  --color-hs-accent-50: var(--accent-a50);
+  --color-hs-accent-glow: var(--accent-glow);
+  --color-hs-on-accent: var(--on-accent);
+
+  --color-hs-owner: #30d485;
+  --color-hs-danger: #e52323;
+  --color-hs-danger-strong: #d71f1f;
+  --color-hs-danger-10: rgba(229, 35, 35, 0.1);
+  --color-hs-danger-15: rgba(229, 35, 35, 0.15);
+  --color-hs-danger-60: rgba(229, 35, 35, 0.6);
+  --color-hs-danger-80: rgba(229, 35, 35, 0.8);
+  --color-hs-rec: #f53a3a;
+  --color-hs-warning: #fab432;
+
+  --color-hs-bg: #0e0e0e;
+  --color-hs-surface: #141414;
+  --color-hs-row: #151515;
+  --color-hs-dialog: #1b1b1b;
+  --color-hs-well: #1f1f1f;
+  --color-hs-control: #222222;
+  --color-hs-control-hover: #2c2c2c;
+  --color-hs-seg: #282828;
+
+  --color-hs-card: rgba(217, 217, 217, 0.02);
+  --color-hs-card-hover: rgba(217, 217, 217, 0.08);
+  --color-hs-card-editor: rgba(217, 217, 217, 0.06);
+  --color-hs-border: rgba(255, 255, 255, 0.1);
+  --color-hs-border-soft: rgba(255, 255, 255, 0.04);
+  --color-hs-border-mid: rgba(255, 255, 255, 0.06);
+  --color-hs-border-strong: rgba(255, 255, 255, 0.3);
+  --color-hs-divider: rgba(255, 255, 255, 0.2);
+
+  --color-hs-fill-03: rgba(255, 255, 255, 0.03);
+  --color-hs-fill-05: rgba(255, 255, 255, 0.05);
+  --color-hs-fill-06: rgba(255, 255, 255, 0.06);
+  --color-hs-fill-08: rgba(255, 255, 255, 0.08);
+  --color-hs-fill-12: rgba(255, 255, 255, 0.12);
+  --color-hs-fill-20: rgba(255, 255, 255, 0.2);
+  --color-hs-fill-26: rgba(255, 255, 255, 0.26);
+  --color-hs-input: rgba(34, 34, 34, 0.3);
+  --color-hs-input-alt: rgba(94, 94, 94, 0.1);
+  --color-hs-circle: rgba(0, 0, 0, 0.6);
+  --color-hs-circle-hover: rgba(16, 16, 16, 0.75);
+
+  --color-hs-text: #ffffff;
+  --color-hs-text-70: rgba(255, 255, 255, 0.7);
+  --color-hs-text-60: rgba(255, 255, 255, 0.6);
+  --color-hs-text-50: rgba(255, 255, 255, 0.5);
+  --color-hs-text-40: rgba(255, 255, 255, 0.4);
+  --color-hs-text-30: rgba(255, 255, 255, 0.3);
+  --color-hs-text-20: rgba(255, 255, 255, 0.2);
+  --color-hs-ink: #0e0e0e;
+  --color-hs-ink-60: rgba(0, 0, 0, 0.6);
+  --color-hs-ink-50: rgba(0, 0, 0, 0.5);
+  --color-hs-ink-30: rgba(0, 0, 0, 0.3);
+  --color-hs-head: #9d9d9d;
+  --color-hs-knob: #cbcbcb;
+  --color-hs-lock-off: #979797;
+  --color-hs-seg-active: #ffffff;
+
+  --color-hs-scrim-panel: rgba(0, 0, 0, 0.85);
+  --color-hs-scrim-modal: rgba(0, 0, 0, 0.6);
+  --color-hs-scrim-admin: rgba(0, 0, 0, 0.5);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100vw;
+    height: 100vh;
+    background: transparent;
+  }
+  body {
+    @apply m-0 overflow-hidden p-0 text-white antialiased select-none;
+    font-family: var(--font-sans);
+    font-synthesis: none;
+  }
+  #root {
+    pointer-events: none;
+  }
+  button,
+  input,
+  textarea {
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input,
+  textarea {
+    user-select: text;
+  }
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  /* Size-specific tracking: small uppercase text opens up; zero specificity so any tracking-* utility still wins, display type keeps its own */
+  :where(.uppercase:not(.font-display)) {
+    letter-spacing: 0.04em;
+  }
+  /* Old CEF flex rows mixing an icon with a text node fall back to baseline: center icons */
+  svg {
+    align-self: center;
+  }
+  /* Font Awesome base rules layered so Tailwind size utilities win over the 1em fallback */
+  svg.svg-inline--fa {
+    display: inline-block;
+    height: 1em;
+    overflow: visible;
+    box-sizing: content-box;
+    vertical-align: -0.125em;
+  }
+}
+
+@utility hs-active {
+  pointer-events: auto;
+}
+
+/* Decorative brand art stays behind content: slightly dimmed and calmed, the splash itself is recolored to the accent (lib/heroArt.ts) */
+@utility hs-hero-art {
+  filter: brightness(0.8) saturate(0.9);
+}
+
+/* 1vh gutter with a 0.4vh thumb on its outer edge: the transparent border keeps 0.6vh of air between content and thumb.
+   No scrollbar-width / scrollbar-color: newer Chromium drops the ::-webkit-scrollbar styling when either is set */
+@utility hs-scroll {
+  overflow-y: auto;
+  &::-webkit-scrollbar {
+    width: 1vh;
+    height: 1vh;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--accent-a50);
+    background-clip: padding-box;
+    border: 0 solid transparent;
+    border-left-width: 0.6vh;
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb:horizontal {
+    border-left-width: 0;
+    border-top-width: 0.6vh;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+    background-clip: padding-box;
+  }
+}
+
+@utility hs-scroll-x {
+  overflow-x: auto;
+  &::-webkit-scrollbar {
+    height: 0;
+    width: 0;
+  }
+}
