@@ -113,10 +113,10 @@ Return values are always `boolean, string`, because an export drops everything a
 
 ## Building the UI
 
-The NUI source is in `tgiann-media-lib/web` (React 19, Vite, Tailwind v4).
+The NUI source is in `tgiann-media-lib/ui/project` (React 19, Vite, Tailwind v4).
 
 ```sh
-cd tgiann-media-lib/web
+cd tgiann-media-lib/ui/project
 bun install
 bun run build   # writes tgiann-media-lib/ui/build
 ```
