@@ -27,7 +27,7 @@ export default defineConfig({
   build: {
     rollupOptions: { output: nuiOutput },
     emptyOutDir: true,
-    outDir: "../ui/build",
+    outDir: "../build",
     chunkSizeWarningLimit: 1600,
   },
 });
