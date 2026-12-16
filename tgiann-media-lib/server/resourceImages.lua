@@ -6,11 +6,18 @@
 -- files.
 
 local MAX_BYTES = 3 * 1024 * 1024
-local FILE_PATTERN = "^[%w_%-%.]+%.webp$"
 local WRITE_TEST_FILE = "images/.tgiann-media-lib-write-test"
 
 ---@type MediaScriptStorage
 local LOCAL_STORAGE = { provider = "server", path = "" }
+
+-- A bare picture file name (no folders, WebP or AVIF); returns its format
+---@param fileName any
+---@return string?
+local function pictureName(fileName)
+    if type(fileName) ~= "string" or not fileName:match("^[%w_%-%.]+$") or fileName:find("%.%.") then return end
+    return MediaImageExtension(fileName)
+end
 
 ---@type table<string, true> scripts already told that they save locally
 local warned = {}
@@ -82,7 +89,7 @@ local function checkResourceImages(resource, allowRemote)
     os.remove(path .. WRITE_TEST_FILE:match("[^/]+$"))
 end
 
--- Files in <resource>/images/ (name -> true); uploads are not listed, the calling script knows its own
+-- Pictures (WebP, AVIF) in <resource>/images/ (name -> true); uploads are not listed, the calling script knows its own
 ---@param resource string
 ---@return table<string, true>
 local function listResourceImages(resource)
@@ -92,14 +99,16 @@ local function listResourceImages(resource)
     local dir = path and io.readdir(path)
     if dir then
         for name in dir:lines() do
-            if name:match("%.webp$") then files[name] = true end
+            local extension = name:match("%.(%a+)$")
+            if extension and lib.table.contains(MediaStillExtensions, extension) then files[name] = true end
         end
         dir:close()
     end
     return files
 end
 
--- Saves one webp (base64, with or without the data URI prefix) under a fixed name
+-- Saves one picture (base64, with or without the data URI prefix) under a fixed name; the data must be the format of the
+-- name's extension (WebP or AVIF). A local save removes the same name in the other formats (PNG too), so one copy is served
 ---@param resource string the resource whose images/ folder a local save writes
 ---@param fileName string bare file name, no folders
 ---@param base64 string
@@ -109,9 +118,8 @@ end
 ---which serves after that resource restarts); not saved: why. Never a nil in between: an export drops the values
 ---after a nil. The same name overwrites the stored file (Fivemanage keeps one).
 local function saveResourceImage(resource, fileName, base64, allowRemote)
-    if type(fileName) ~= "string" or not fileName:match(FILE_PATTERN) or fileName:find("%.%.") then
-        return false, ("bad file name '%s'"):format(tostring(fileName))
-    end
+    local format = pictureName(fileName)
+    if not format then return false, ("bad file name '%s'"):format(tostring(fileName)) end
     if type(base64) ~= "string" then return false, "no image data" end
 
     base64 = base64:gsub("^data:image/%w+;base64,", "")
@@ -121,20 +129,39 @@ local function saveResourceImage(resource, fileName, base64, allowRemote)
     end
 
     local binary = MediaBase64Decode(base64)
-    if not binary or #binary < 12 or binary:sub(1, 4) ~= "RIFF" or binary:sub(9, 12) ~= "WEBP" then return false, "data is not a webp" end
+    if not binary or MediaImageFormatOf(binary) ~= format then return false, ("data is not a %s"):format(format) end
 
     local script = callingScript()
     local storage = storageOf(script, allowRemote)
     if storage.provider == "discord" then return false, "Discord cannot keep pictures under a fixed name, choose another provider" end
+    local stem = fileName:sub(1, -#format - 2)
     if storage.provider ~= "server" then
         local url = StoreMediaPhoto(fileName, binary, base64, storage)
         if not url then return false, ("upload to %s failed, see the lines above"):format(storage.provider) end
+        -- the same name in the other format would stay, and players who saw it before would keep being shown the old
+        -- one (uploads are only ever WebP or AVIF, so there is no PNG to remove)
+        for other in pairs(MediaImageTypes) do
+            if other ~= format then
+                if storage.provider == "fivemstats" then
+                    DeleteFivemStatsFile(storage.path, ("%s.%s"):format(stem, other))
+                elseif storage.provider == "fivemanage" then
+                    DeleteFivemanageFile(storage.path, ("%s.%s"):format(stem, other))
+                end
+            end
+        end
         return true, url
     end
 
-    if not imagesPath(resource) then return false, ("resource '%s' not found"):format(tostring(resource)) end
+    local dir = imagesPath(resource)
+    if not dir then return false, ("resource '%s' not found"):format(tostring(resource)) end
+    if format ~= "webp" and not ServesImageFormat(resource, format) then
+        return false, ("%s does not serve .%s pictures (its fxmanifest.lua files), update it"):format(resource, format)
+    end
     if not SaveResourceFile(resource, ("images/%s"):format(fileName), binary, #binary) then
         return false, ("no write access, add 'add_filesystem_permission %s write %s' to server.cfg and restart the server"):format(cache.resource, resource)
+    end
+    for _, other in ipairs(MediaStillExtensions) do
+        if other ~= format then os.remove(("%s%s.%s"):format(dir, stem, other)) end
     end
     return true, ("https://cfx-nui-%s/images/%s"):format(resource, fileName)
 end
@@ -146,7 +173,7 @@ end
 ---@param url? string
 ---@return boolean deleted
 local function deleteResourceImage(resource, fileName, url)
-    if type(fileName) ~= "string" or not fileName:match(FILE_PATTERN) or fileName:find("%.%.") then return false end
+    if not pictureName(fileName) then return false end
     local storage = GetScriptStorage(callingScript())
     if storage.provider == "fivemstats" then return IsFivemStatsReady() and DeleteFivemStatsFile(storage.path, fileName) end
     if storage.provider == "fivemanage" then return DeleteFivemanageFile(storage.path, fileName) end

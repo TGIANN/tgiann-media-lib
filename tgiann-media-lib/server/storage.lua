@@ -38,6 +38,68 @@ function GetScriptStorage(resource)
     return { provider = provider, path = type(entry.path) == "string" and entry.path or "", folder = cleanFolder(entry.folder) }
 end
 
+-- FiveM Stats keeps a still AVIF as it is from this version; an older one re-encodes it as a video and the upload fails
+local FIVEM_STATS_AVIF_VERSION = "3.4.0"
+
+-- Resources a "server" save of these scripts writes into (their picture catalogs, through SaveResourceImage); the local
+-- photos of every other script go to PHOTOS_RESOURCE
+local LOCAL_IMAGE_RESOURCES = { ["tgiann-clothing"] = "tgiann-clothing-images", ["tgiann-emotes"] = "tgiann-emotes-assets" }
+
+-- Whether a resource's fxmanifest.lua serves images/<name>.<format> (its file / files entries): an image pack made
+-- before AVIF lists only images/*.webp, and a file it does not list never reaches the players
+---@param resource string
+---@param format string
+---@return boolean
+function ServesImageFormat(resource, format)
+    if GetResourceState(resource) == "missing" then return false end
+    local probe = ("images/x.%s"):format(format)
+    for i = 0, GetNumResourceMetadata(resource, "file") - 1 do
+        local entry = GetResourceMetadata(resource, "file", i)
+        if type(entry) == "string" then
+            -- glob to pattern: ** any folders (none too), * any name part
+            local pattern = entry:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*%*/?", "\1"):gsub("%*", "[^/]*"):gsub("\1", ".*")
+            if probe:match("^" .. pattern .. "$") then return true end
+        end
+    end
+    return false
+end
+
+-- Storages that keep an AVIF as it is: this server's folders when the resource written into serves AVIF, and FiveM
+-- Stats (new enough). Fivemanage, Discord and custom services are not checked with AVIF yet and get WebP
+---@param storage MediaScriptStorage
+---@param localResource string resource a "server" save writes into
+---@return boolean
+local function storesAvif(storage, localResource)
+    if storage.provider == "server" then return ServesImageFormat(localResource, "avif") end
+    return storage.provider == "fivemstats" and lib.checkDependency(FIVEM_STATS, FIVEM_STATS_AVIF_VERSION) == true
+end
+
+-- Which storages get AVIF (shared MediaImageFormat)
+---@param storage MediaScriptStorage
+---@param script? string nil = the default storage
+---@return boolean
+local function keepsAvif(storage, script)
+    return config.imageFormat == "avif" and storesAvif(storage, script and LOCAL_IMAGE_RESOURCES[script] or PHOTOS_RESOURCE)
+end
+
+-- An AVIF may only go where it is kept as it is (an AVIF taken before the settings changed, a moved local photo);
+-- StoreMediaPhoto writes local photos into PHOTOS_RESOURCE
+---@param storage MediaScriptStorage
+---@param contentType string
+---@return boolean
+local function acceptsType(storage, contentType)
+    return contentType ~= "image/avif" or storesAvif(storage, PHOTOS_RESOURCE)
+end
+
+do
+    local scripts = {}
+    for script in pairs((config.mediaStorage or {}).scripts or {}) do scripts[script] = keepsAvif(GetScriptStorage(script), script) end
+    for script in pairs(LOCAL_IMAGE_RESOURCES) do
+        if scripts[script] == nil then scripts[script] = keepsAvif(GetScriptStorage(script), script) end
+    end
+    GlobalState[MEDIA_IMAGE_FORMATS_STATE] = { default = keepsAvif(GetScriptStorage()), scripts = scripts }
+end
+
 -- Where a "server" save writes: the folder of the script (<resource>/<folder> in configStorageServer.lua), else the
 -- default the caller gives
 ---@param storage MediaScriptStorage
@@ -78,7 +140,7 @@ local function fivemanageFolders()
     return folders
 end
 
--- File names in images/ of the photos resource (webp only)
+-- Picture file names (WebP, AVIF) in images/ of the photos resource
 ---@return string[]
 function ListLocalMediaFiles()
     local names = {}
@@ -87,7 +149,7 @@ function ListLocalMediaFiles()
     local dir = root and io.readdir(("%s/images/"):format(root))
     if not dir then return names end
     for name in dir:lines() do
-        if name:match("%.webp$") then names[#names + 1] = name end
+        if MediaImageExtension(name) then names[#names + 1] = name end
     end
     dir:close()
     return names
@@ -271,17 +333,21 @@ local function fivemanageDelete(url)
     return false
 end
 
--- Stores one file (a webp unless contentType says otherwise); "server" writes images/ of the photos resource. Returns the
+-- Stores one file (its content type from the file name unless contentType says it); "server" writes images/ of the photos resource. Returns the
 -- path or URL the records keep
 ---@param fileName string
 ---@param binary? string decoded file, only "server" writes it
 ---@param base64 string the same file as base64
 ---@param storage MediaScriptStorage
----@param contentType? string default "image/webp"
+---@param contentType? string default: from the file name's extension (WebP or AVIF)
 ---@return string? ref
 function StoreMediaPhoto(fileName, binary, base64, storage, contentType)
     local provider = storage.provider
-    contentType = contentType or "image/webp"
+    contentType = contentType or MediaImageTypes[MediaImageExtension(fileName) or "webp"]
+    if not acceptsType(storage, contentType) then
+        print(("^1[tgiann-media-lib] %s is AVIF, %s does not take AVIF pictures: it was not uploaded^7"):format(fileName, provider))
+        return
+    end
     if provider == "fivemstats" and not IsFivemStatsReady() then return end
     if provider ~= "server" then
         local url

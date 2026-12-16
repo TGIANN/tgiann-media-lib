@@ -58,6 +58,10 @@
 ---@field tint? MediaColor clay look: the subject is repainted in this colour, its brightness kept as shading
 ---@field area? { x: number, y: number, width: number, height: number } pictured part of the screen (0-1)
 
+---@class MediaConfigAvif
+---@field quality integer        1-100
+---@field speed integer          0-10, higher = faster encode and bigger files
+
 ---@class MediaConfigPhoto
 ---@field width integer
 ---@field quality integer        webp quality 1-100

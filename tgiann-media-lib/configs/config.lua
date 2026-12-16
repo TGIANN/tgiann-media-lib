@@ -21,6 +21,19 @@ config.admin = {
     ace = "command", -- ACE permission needed for the photo tools
 }
 
+-- Format of the still pictures saved from now on: "avif" or "webp". AVIF is about a third smaller at the same look.
+-- The game cannot write AVIF itself, so this resource encodes it in the background (measured in game: 0.1-0.3 s for
+-- a 250 px clothing picture, about 2-3 s for a full screen photo). Pictures saved before keep their format and still show.
+-- AVIF goes to pictures saved on this server (provider "server" in configStorageServer.lua) and to FiveM Stats 3.4.0 or
+-- newer; the other upload services are not tested with it, so they keep getting WebP.
+-- Vehicle, furniture and shell model pictures and animated clips stay WebP.
+---@type "avif"|"webp"
+config.imageFormat = "avif"
+
+-- AVIF encoding: quality 1-100 (60 looks like WebP 80-90), speed 0-10 (higher = faster, bigger files)
+---@type MediaConfigAvif
+config.avif = { quality = 60, speed = 6 }
+
 -- Catalog photo studio: furniture photos (green screen, cut out) and shell model photos (you frame them yourself)
 ---@type MediaConfigStudio
 config.studio = {
@@ -64,6 +77,6 @@ config.clip = {
 ---@type MediaConfigPhoto
 config.photo = {
     width = 1920,     -- Width of the photos in pixels (the game view is only scaled down to it, never up)
-    quality = 100,    -- WebP quality of the photos (1-100, higher = sharper and bigger files)
+    quality = 100,    -- WebP quality of the photos (AVIF photos use config.avif) (1-100, higher = sharper and bigger files)
     maxSizeKb = 2000, -- Largest photo file in KB (max 3000); a busier shot is saved a little softer to fit, players download every photo they open
 }

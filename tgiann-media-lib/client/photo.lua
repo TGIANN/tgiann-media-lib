@@ -71,12 +71,21 @@ AddEventHandler("tgiann-media-lib:Client:photoSaved", function(requestId, ref)
     pending:resolve(type(ref) == "string" and ref or false)
 end)
 
--- Uploads a webp data URI as a gallery photo; returns the path or URL to keep
+-- Base64 of a WebP or AVIF data URI, nil for anything else
+---@param dataUri any
+---@return string?
+local function pictureBase64(dataUri)
+    if type(dataUri) ~= "string" then return end
+    local extension, base64 = dataUri:match("^data:image/(%a+);base64,(.+)$")
+    return extension and MediaImageTypes[extension] and base64 or nil
+end
+
+-- Uploads a WebP or AVIF data URI as a gallery photo; returns the path or URL to keep
 ---@param name string file name prefix, e.g. "shell_apartment1"
 ---@param dataUri string
 ---@return string? ref
 function UploadPhoto(name, dataUri)
-    local base64 = type(dataUri) == "string" and dataUri:match("^data:image/webp;base64,(.+)$")
+    local base64 = pictureBase64(dataUri)
     if not base64 or type(name) ~= "string" or name == "" then return end
     -- The script that asked (also through TakePhoto) picks the storage on the server
     local resource = GetInvokingResource() or cache.resource
@@ -94,10 +103,11 @@ function UploadPhoto(name, dataUri)
     return type(ref) == "string" and ref or nil
 end
 
--- Webp of the current view without HUD (and people with hideSubjects)
+-- Picture of the current view without HUD (and people with hideSubjects)
 ---@param options MediaTakePhotoOptions|MediaPlayerPhotoOptions
+---@param format "avif"|"webp" the format the storage of the asking script keeps (MediaImageFormat)
 ---@return string? dataUri
-local function captureView(options)
+local function captureView(options, format)
     local cfg = config.photo
     local hud = true
     CreateThread(function()
@@ -110,9 +120,15 @@ local function captureView(options)
     Wait(100)
     local maxBytes = math.floor(math.min(math.max(tonumber(options.maxSizeKb) or cfg.maxSizeKb, 100), MAX_PHOTO_KB) * 1024)
     local quality = math.min(math.max(tonumber(options.quality) or cfg.quality, 1), 100) / 100
-    local dataUri = TakeScreenshot(quality, tonumber(options.width) or cfg.width, maxBytes)
-    hud = false
-    if options.hideSubjects then EndSubjectHiding() end
+    -- HUD and hidden people come back once the frame is held (the encode can take seconds), and in any case when the
+    -- shot ends: no shot at all when another one is running
+    local function restore()
+        if not hud then return end
+        hud = false
+        if options.hideSubjects then EndSubjectHiding() end
+    end
+    local dataUri = TakeScreenshot(quality, tonumber(options.width) or cfg.width, maxBytes, format, restore)
+    restore()
     return dataUri
 end
 
@@ -122,7 +138,7 @@ end
 ---@return string? ref path or URL to keep in your data
 ---@return string? dataUri the photo itself, show it until the next restart
 function TakePhoto(name, options)
-    local dataUri = captureView(options or {})
+    local dataUri = captureView(options or {}, MediaImageFormat(GetInvokingResource() or cache.resource))
     -- Camera feedback after the frame is taken, so the flash never ends up in the photo
     if dataUri then
         PlaySoundFrontend(-1, "Camera_Shoot", "Phone_Soundset_Franklin", true)
@@ -145,7 +161,7 @@ end
 ---@param dataUri string
 ---@return string? path
 function SaveCatalogPhoto(kind, model, dataUri)
-    local base64 = type(dataUri) == "string" and dataUri:match("^data:image/webp;base64,(.+)$")
+    local base64 = pictureBase64(dataUri)
     if not base64 then return end
     local res = lib.callback.await("tgiann-media-lib:saveCatalogPhoto", false, kind, model, base64)
     if not res or not res.ok then return end
@@ -155,9 +171,9 @@ end
 
 -- A server script asked for a photo of this player's view (TakePlayerPhoto); the answer is sent even when it failed
 RegisterNetEvent("tgiann-media-lib:client:takePlayerPhoto")
-AddEventHandler("tgiann-media-lib:client:takePlayerPhoto", function(token, options)
-    local dataUri = captureView(type(options) == "table" and options or {})
-    local base64 = dataUri and dataUri:match("^data:image/webp;base64,(.+)$")
+AddEventHandler("tgiann-media-lib:client:takePlayerPhoto", function(token, options, format)
+    local dataUri = captureView(type(options) == "table" and options or {}, format == "avif" and "avif" or "webp")
+    local base64 = pictureBase64(dataUri)
     tgiLib.TriggerLatentServerEvent("tgiann-media-lib:server:playerPhoto", token, base64 or false)
 end)
 

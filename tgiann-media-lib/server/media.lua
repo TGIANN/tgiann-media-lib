@@ -12,6 +12,7 @@ local PHOTO_TIMEOUT = 60000
 ---@type table<string, string> content type -> file extension
 local EXTENSIONS = {
     ["image/webp"] = "webp",
+    ["image/avif"] = "avif",
     ["image/jpeg"] = "jpg",
     ["image/png"] = "png",
     ["video/webm"] = "webm",
@@ -71,7 +72,7 @@ end
 -- Stores one file of the calling script under a new name (<name>_<time><n>.<extension>)
 ---@param name string file name prefix, e.g. "gallery_12"
 ---@param base64 string the file, with or without the data URI prefix
----@param contentType string image/webp, image/jpeg, image/png, video/webm, video/mp4, application/json or application/gzip (JSON
+---@param contentType string image/webp, image/avif, image/jpeg, image/png, video/webm, video/mp4, application/json or application/gzip (JSON
 --- and gzip: FiveM Stats and custom storages, Fivemanage and Discord refuse them)
 ---@return boolean ok
 ---@return string result the URL, or why it was not stored. Never a nil in between: an export drops the values after a nil
@@ -94,7 +95,7 @@ local function uploadMedia(name, base64, contentType)
     return store(callingScript(), name, base64, contentType)
 end
 
--- Takes a webp of the player's game view (HUD hidden) and stores it like UploadMedia
+-- Takes a picture of the player's game view (HUD hidden, config.imageFormat) and stores it like UploadMedia
 ---@param src number
 ---@param name string file name prefix
 ---@param options? MediaPlayerPhotoOptions
@@ -112,7 +113,7 @@ local function takePlayerPhoto(src, name, options)
     local token = photoCounter
     local p = promise.new()
     photoRequests[token] = { src = src, p = p }
-    TriggerClientEvent("tgiann-media-lib:client:takePlayerPhoto", src, token, type(options) == "table" and options or {})
+    TriggerClientEvent("tgiann-media-lib:client:takePlayerPhoto", src, token, type(options) == "table" and options or {}, MediaImageFormat(script))
     SetTimeout(PHOTO_TIMEOUT, function()
         local request = photoRequests[token]
         if not request then return end
@@ -125,8 +126,9 @@ local function takePlayerPhoto(src, name, options)
         return false, "the player's game sent no photo"
     end
     local binary = MediaBase64Decode(base64)
-    if not binary or #binary < 12 or binary:sub(1, 4) ~= "RIFF" or binary:sub(9, 12) ~= "WEBP" then return false, "the player's game sent no webp" end
-    return store(script, name, base64, "image/webp")
+    local format = binary and MediaImageFormatOf(binary)
+    if not format then return false, "the player's game sent no picture" end
+    return store(script, name, base64, MediaImageTypes[format])
 end
 
 -- Only the player a photo was asked from can answer it

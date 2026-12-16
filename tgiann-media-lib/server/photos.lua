@@ -9,22 +9,25 @@ local CATALOG_STORAGE = { provider = "server", path = "" }
 
 local photoCounter = 0
 
--- Checks one base64 webp; returns the decoded file
+-- Checks one base64 WebP or AVIF; returns the decoded file and its format
 ---@param base64 any
 ---@return string? binary
-local function decodeWebp(base64)
+---@return string? format "webp" | "avif"
+local function decodePicture(base64)
     if type(base64) ~= "string" or #base64 == 0 or #base64 > MAX_BYTES * 4 / 3 + 16 then return end
     local binary = MediaBase64Decode(base64)
     if not binary or #binary < 12 or #binary > MAX_BYTES then return end
-    if binary:sub(1, 4) ~= "RIFF" or binary:sub(9, 12) ~= "WEBP" then return end
-    return binary
+    local format = MediaImageFormatOf(binary)
+    if not format then return end
+    return binary, format
 end
 
 ---@param name string
+---@param format string file extension
 ---@return string
-local function uniquePhotoName(name)
+local function uniquePhotoName(name, format)
     photoCounter = photoCounter + 1
-    return ("%s_%s%s.webp"):format(SanitizeMediaName(name, NAME_MAX), os.time(), photoCounter)
+    return ("%s_%s%s.%s"):format(SanitizeMediaName(name, NAME_MAX), os.time(), photoCounter, format)
 end
 
 lib.callback.register("tgiann-media-lib:isAdmin", function(src)
@@ -37,9 +40,10 @@ RegisterNetEvent("tgiann-media-lib:server:uploadPhoto")
 AddEventHandler("tgiann-media-lib:server:uploadPhoto", function(requestId, name, base64, resource)
     local src = source
     if math.type(requestId) ~= "integer" then return end
-    local binary = IsMediaAdmin(src) and type(name) == "string" and #name > 0 and decodeWebp(base64) or nil
+    local binary, format = nil, nil
+    if IsMediaAdmin(src) and type(name) == "string" and #name > 0 then binary, format = decodePicture(base64) end
     local storage = GetScriptStorage(type(resource) == "string" and #resource <= RESOURCE_MAX and resource or nil)
-    local ref = binary and StoreMediaPhoto(uniquePhotoName(name), binary, base64, storage) or nil
+    local ref = binary and format and StoreMediaPhoto(uniquePhotoName(name, format), binary, base64, storage) or nil
     TriggerClientEvent("tgiann-media-lib:Client:photoSaved", src, requestId, ref)
 end)
 
@@ -47,8 +51,9 @@ end)
 lib.callback.register("tgiann-media-lib:saveCatalogPhoto", function(src, kind, model, base64)
     if not IsMediaAdmin(src) then return { ok = false, errKey = "ERR_NO_PERM" } end
     if not CATALOG_KINDS[kind] or type(model) ~= "string" or #model == 0 or #model > MODEL_MAX then return { ok = false, errKey = "ERR_INVALID_REQUEST" } end
-    local binary = decodeWebp(base64)
-    if not binary then return { ok = false, errKey = "ERR_PHOTO_FAILED" } end
+    -- the file name is fixed to .webp, which housing and motel read
+    local binary, format = decodePicture(base64)
+    if not binary or format ~= "webp" then return { ok = false, errKey = "ERR_PHOTO_FAILED" } end
     local path = StoreMediaPhoto(CatalogPhotoFile(kind, model), binary, base64, CATALOG_STORAGE)
     if not path then return { ok = false, errKey = "ERR_PHOTO_FAILED" } end
     return { ok = true, path = path }

@@ -87,7 +87,8 @@ local function shootShellModel(session, model, index, total)
     end
     showManualKeys(index, total)
     if not waitForShot(session) then return false end
-    local dataUri = TakeScreenshot(0.85, config.studio.shellModelWidth)
+    -- catalog photos have fixed .webp names
+    local dataUri = TakeScreenshot(0.85, config.studio.shellModelWidth, nil, "webp")
     local saved = dataUri and SaveCatalogPhoto("shellmodel", model, dataUri) ~= nil
     Notify(saved and "NOTIFY_PHOTO_SAVED" or "ERR_PHOTO_FAILED", saved and "success" or "error")
     return saved == true

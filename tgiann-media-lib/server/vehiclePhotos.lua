@@ -82,7 +82,7 @@ lib.callback.register("tgiann-media-lib:saveVehiclePhoto", function(src, script,
     if errKey then return { ok = false, errKey = errKey } end
 
     local binary = MediaBase64Decode(base64)
-    if not binary or #binary < 12 or binary:sub(1, 4) ~= "RIFF" or binary:sub(9, 12) ~= "WEBP" then return { ok = false } end
+    if not binary or MediaImageFormatOf(binary) ~= "webp" then return { ok = false } end
     model = model:lower()
     local fileName = ("%s.webp"):format(model)
     local url

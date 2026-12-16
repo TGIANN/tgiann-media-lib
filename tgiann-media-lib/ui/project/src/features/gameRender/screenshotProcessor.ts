@@ -1,3 +1,5 @@
+import { encodeCanvas, type StillEncoding } from "./stillEncoder";
+
 export interface ProcessOptions {
   fileName: string;
   imageSize: number;
@@ -7,12 +9,12 @@ export interface ProcessOptions {
   outlineSize?: number;
   /** Part of the frame that is pictured (0-1 screen fractions); outside it is dropped, so corner HUD never ends up in the picture */
   area?: { x: number; y: number; width: number; height: number };
+  /** File format, from the file name's extension */
+  encoding: StillEncoding;
 }
 
-export interface ProcessResult {
-  data: string;
-  fileName: string;
-}
+/** A processed picture, or why there is none: "empty" = no subject on the green screen, "failed" = it could not be made */
+export type ProcessResult = { data: string; fileName: string } | { data: null; fileName: string; reason: "empty" | "failed" };
 
 export type CaptureArea = NonNullable<ProcessOptions["area"]>;
 
@@ -111,13 +113,13 @@ export function measureSubject(canvas: HTMLCanvasElement, area?: CaptureArea) {
   return { left: toX(bounds.left), top: toY(bounds.top), right: toX(bounds.right + 1), bottom: toY(bounds.bottom + 1) };
 }
 
-/** Green screen frame -> keyed, cropped, square webp data URI */
-export async function captureAndProcessScreenshot(options: ProcessOptions, canvas: HTMLCanvasElement): Promise<ProcessResult | null> {
-  const { fileName, imageSize, webpQuality, outlineSize, area } = options;
+/** Green screen frame -> keyed, cropped, square WebP or AVIF data URI */
+export async function captureAndProcessScreenshot(options: ProcessOptions, canvas: HTMLCanvasElement): Promise<ProcessResult> {
+  const { fileName, imageSize, webpQuality, outlineSize, area, encoding } = options;
 
   try {
     const { workCanvas, bounds } = keyGreenScreen(canvas, area);
-    if (!bounds) return null;
+    if (!bounds) return { data: null, fileName, reason: "empty" };
 
     const sourceWidth = bounds.right - bounds.left + 1;
     const sourceHeight = bounds.bottom - bounds.top + 1;
@@ -152,10 +154,11 @@ export async function captureAndProcessScreenshot(options: ProcessOptions, canva
 
     outCtx.drawImage(cropCanvas, 0, 0, finalW, finalH, offsetX, offsetY, scaledW, scaledH);
 
-    return { data: outCanvas.toDataURL("image/webp", webpQuality), fileName };
+    const data = await encodeCanvas(outCanvas, encoding, webpQuality);
+    return data ? { data, fileName } : { data: null, fileName, reason: "failed" };
   } catch (err) {
     console.error("Screenshot processing error:", err);
-    return null;
+    return { data: null, fileName, reason: "failed" };
   }
 }
 

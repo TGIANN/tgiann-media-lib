@@ -46,6 +46,7 @@ export function VirtualList<T>({
 }: VirtualListProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual is not memo-safe; the lint ignores the "use no memo" opt-out
   const virtualizer = useVirtualizer({
     count: items.length,
     horizontal,
