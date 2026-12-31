@@ -1,7 +1,7 @@
 fx_version "cerulean"
 games { "gta5", "gta5enhanced" }
 lua54 "yes"
-version '1.10.0'
+version '1.10.1'
 author 'TGIANN'
 
 dependencies {

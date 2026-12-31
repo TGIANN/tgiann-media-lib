@@ -107,6 +107,7 @@ end
 ---@param options MediaTakePhotoOptions|MediaPlayerPhotoOptions
 ---@param format "avif"|"webp" the format the storage of the asking script keeps (MediaImageFormat)
 ---@return string? dataUri
+---@return MediaPhotoFailure? reason why there is no picture
 local function captureView(options, format)
     local cfg = config.photo
     local hud = true
@@ -127,9 +128,9 @@ local function captureView(options, format)
         hud = false
         if options.hideSubjects then EndSubjectHiding() end
     end
-    local dataUri = TakeScreenshot(quality, tonumber(options.width) or cfg.width, maxBytes, format, restore)
+    local dataUri, reason = TakeScreenshot(quality, tonumber(options.width) or cfg.width, maxBytes, format, restore)
     restore()
-    return dataUri
+    return dataUri, reason
 end
 
 -- Captures the current view without HUD (and people with hideSubjects), plays the camera feedback and uploads it
@@ -172,9 +173,15 @@ end
 -- A server script asked for a photo of this player's view (TakePlayerPhoto); the answer is sent even when it failed
 RegisterNetEvent("tgiann-media-lib:client:takePlayerPhoto")
 AddEventHandler("tgiann-media-lib:client:takePlayerPhoto", function(token, options, format)
-    local dataUri = captureView(type(options) == "table" and options or {}, format == "avif" and "avif" or "webp")
+    local dataUri, reason = captureView(type(options) == "table" and options or {}, format == "avif" and "avif" or "webp")
     local base64 = pictureBase64(dataUri)
-    tgiLib.TriggerLatentServerEvent("tgiann-media-lib:server:playerPhoto", token, base64 or false)
+    if not base64 then
+        TriggerServerEvent("tgiann-media-lib:server:playerPhoto", token, false, reason or "encode")
+        return
+    end
+    -- tells the server the picture was made, so a lost upload is not taken for a game that never answered
+    TriggerServerEvent("tgiann-media-lib:server:playerPhotoTaken", token)
+    tgiLib.TriggerLatentServerEvent("tgiann-media-lib:server:playerPhoto", token, base64)
 end)
 
 Export("BeginSubjectHiding", function() BeginSubjectHiding(GetInvokingResource()) end)

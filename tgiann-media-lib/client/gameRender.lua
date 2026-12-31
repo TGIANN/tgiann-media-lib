@@ -133,8 +133,9 @@ end
 ---@param format? "avif"|"webp"
 ---@param onFrozen? fun() runs as soon as the frame is held, before the encode: give the game back what was hidden for it
 ---@return string? dataUri
+---@return MediaPhotoFailure? reason why there is no picture
 function TakeScreenshot(quality, maxWidth, maxBytes, format, onFrozen)
-    if rawShot then return end
+    if rawShot then return nil, "busy" end
     local ownRender = not isRendering()
     -- taken before the warm-up wait, so a second caller in that window sees the bridge busy
     local shot = newShot(function()
@@ -156,8 +157,10 @@ function TakeScreenshot(quality, maxWidth, maxBytes, format, onFrozen)
     })
     local answer = awaitShot(shot.p, RAW_CAPTURE_TIMEOUT)
     rawShot = nil
+    local frozen = shot.onFrozen == nil -- the page held the frame, what failed came after
     release(shot)
-    return answer and type(answer.data) == "string" and answer.data or nil
+    if answer and type(answer.data) == "string" then return answer.data end
+    return nil, frozen and "encode" or "noPicture"
 end
 
 -- Green screen shot processed by the NUI (chroma key, crop, square resize, outline), encoded in the format of the

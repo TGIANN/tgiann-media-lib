@@ -24,8 +24,16 @@ local DATA_TYPES = { ["application/json"] = true, ["application/gzip"] = true }
 
 local fileCounter = 0
 local photoCounter = 0
----@type table<integer, { src: number, p: promise }>
+---@type table<integer, { src: number, p: promise, taken: boolean }>
 local photoRequests = {}
+
+-- What the console says for each reason a player's game gives for having no photo
+---@type table<MediaPhotoFailure, string>
+local PHOTO_FAILURES = {
+    busy = "the player's game was still taking another photo",
+    noPicture = "the player's game could not capture its screen (see the player's F8 console)",
+    encode = "the player's game captured its screen but could not make a picture file of it in time",
+}
 
 ---@return string
 local function callingScript()
@@ -112,18 +120,22 @@ local function takePlayerPhoto(src, name, options)
     photoCounter = photoCounter + 1
     local token = photoCounter
     local p = promise.new()
-    photoRequests[token] = { src = src, p = p }
+    photoRequests[token] = { src = src, p = p, taken = false }
     TriggerClientEvent("tgiann-media-lib:client:takePlayerPhoto", src, token, type(options) == "table" and options or {}, MediaImageFormat(script))
     SetTimeout(PHOTO_TIMEOUT, function()
         local request = photoRequests[token]
         if not request then return end
         photoRequests[token] = nil
-        request.p:resolve(nil)
+        request.p:resolve({ reason = request.taken
+            and ("the player's game took the photo but it did not reach the server in %d seconds (slow connection, or an anti-cheat blocks the event)"):format(PHOTO_TIMEOUT // 1000)
+            or ("the player's game did not answer in %d seconds (an anti-cheat may block the events of tgiann-media-lib, or its client side has an error)"):format(PHOTO_TIMEOUT // 1000) })
     end)
 
-    local base64 = Citizen.Await(p)
-    if type(base64) ~= "string" or #base64 == 0 or #base64 > MAX_PHOTO_BYTES * 4 / 3 + 16 then
-        return false, "the player's game sent no photo"
+    local answer = Citizen.Await(p) --[[@as { base64: string?, reason: string? }]]
+    local base64 = answer.base64
+    if not base64 then return false, answer.reason or "the player's game sent no photo" end
+    if #base64 > MAX_PHOTO_BYTES * 4 / 3 + 16 then
+        return false, ("the photo is %d KB, the limit is %d KB"):format(#base64 * 3 // 4 // 1024, MAX_PHOTO_BYTES // 1024)
     end
     local binary = MediaBase64Decode(base64)
     local format = binary and MediaImageFormatOf(binary)
@@ -133,12 +145,22 @@ end
 
 -- Only the player a photo was asked from can answer it
 RegisterNetEvent("tgiann-media-lib:server:playerPhoto")
-AddEventHandler("tgiann-media-lib:server:playerPhoto", function(token, base64)
+AddEventHandler("tgiann-media-lib:server:playerPhoto", function(token, base64, reason)
     local src = source
     local request = photoRequests[token]
     if not request or request.src ~= src then return end
     photoRequests[token] = nil
-    request.p:resolve(type(base64) == "string" and base64 or nil)
+    if type(base64) == "string" and #base64 > 0 then
+        request.p:resolve({ base64 = base64 })
+    else
+        request.p:resolve({ reason = PHOTO_FAILURES[reason] })
+    end
+end)
+
+RegisterNetEvent("tgiann-media-lib:server:playerPhotoTaken")
+AddEventHandler("tgiann-media-lib:server:playerPhotoTaken", function(token)
+    local request = photoRequests[token]
+    if request and request.src == source then request.taken = true end
 end)
 
 AddEventHandler("playerDropped", function()
@@ -146,7 +168,7 @@ AddEventHandler("playerDropped", function()
     for token, request in pairs(photoRequests) do
         if request.src == src then
             photoRequests[token] = nil
-            request.p:resolve(nil)
+            request.p:resolve({ reason = "the player left before the photo arrived" })
         end
     end
 end)

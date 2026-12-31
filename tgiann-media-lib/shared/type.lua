@@ -93,6 +93,9 @@
 ---@field quality? integer       1-100, config.photo.quality when nil
 ---@field maxSizeKb? integer     config.photo.maxSizeKb when nil
 
+---Why the game of a player has no picture: another shot was running, the page never answered, no file could be made
+---@alias MediaPhotoFailure "busy" | "noPicture" | "encode"
+
 ---@class MediaPlayerPhotoOptions
 ---@field width? integer         config.photo.width when nil
 ---@field quality? integer       1-100, config.photo.quality when nil
